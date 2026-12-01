@@ -728,6 +728,100 @@ test("the folder toolbar drops its labels before leaving the title's line", asyn
   }
 });
 
+test("icon-only controls stay square on narrow screens", async ({ page }) => {
+  // A compact layout hides labels and drops padding, so any control whose
+  // width a rule then misses collapses around its icon: much narrower than
+  // it is tall. A control with a drawn label is wider than tall anyway, and
+  // innerText still counts a visually hidden label, so measure every visible
+  // control, in each view that has a compact form, and report them all.
+  const squeezed = () =>
+    page.evaluate(() =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          'button, a.button, a.icon-button, [role="button"]',
+        ),
+      )
+        .filter((control) => control.checkVisibility())
+        .map((control) => {
+          const box = control.getBoundingClientRect();
+          return {
+            name:
+              control.getAttribute("aria-label") ??
+              (control.textContent?.trim() || control.className),
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+          };
+        })
+        .filter(({ width, height }) => width > 0 && width < height * 0.8),
+    );
+
+  const select = async () => {
+    await page
+      .getByRole("checkbox", { name: "Select example.toml" })
+      .check({ force: true });
+    await expect(page.locator(".selection-bar")).toBeVisible();
+  };
+  const views: [string, string, (() => Promise<void>)?][] = [
+    ["shares", "/"],
+    ["folder", "/writable/Projects"],
+    ["selection", "/writable/Projects", select],
+    ["preview", "/writable/Projects/example.toml"],
+    ["markdown", "/read-only/Guide.md"],
+    ["trash", "/trash"],
+    ["search", "/writable?search=example"],
+  ];
+
+  await openSignedIn(page, "/", "writer");
+  const found: string[] = [];
+  for (const width of [320, 360, 390, 430, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const [view, route, prepare] of views) {
+      await page.goto(route);
+      // Measure the loaded view, not its spinner, after the resize observer
+      // has applied any compact class.
+      await page.waitForLoadState("networkidle");
+      await prepare?.();
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      for (const { name, width: w, height: h } of await squeezed()) {
+        found.push(`${view} at ${width}px: ${name} is ${w}x${h}`);
+      }
+      // Controls that no longer shrink must not push the page sideways.
+      const overflow = await page.evaluate(() => {
+        const limit = document.documentElement.clientWidth;
+        const by = document.documentElement.scrollWidth - limit;
+        if (by <= 0) return null;
+        // Name the outermost elements past the edge, not every descendant.
+        const past = Array.from(document.body.querySelectorAll("*")).filter(
+          (element) => element.getBoundingClientRect().right > limit + 0.5,
+        );
+        const outermost = past.filter(
+          (element) => !past.includes(element.parentElement!),
+        );
+        return {
+          by,
+          culprits: outermost
+            .slice(0, 3)
+            .map(
+              (element) =>
+                `${element.tagName.toLowerCase()}.${Array.from(element.classList).join(".")}`,
+            ),
+        };
+      });
+      if (overflow) {
+        found.push(
+          `${view} at ${width}px: page overflows by ${overflow.by}px at ${overflow.culprits.join(", ")}`,
+        );
+      }
+    }
+  }
+  expect(found).toEqual([]);
+});
+
 test("a folder downloads as a ZIP of its files", async ({ page }) => {
   await openSignedIn(page, "/read-only/nested");
 
