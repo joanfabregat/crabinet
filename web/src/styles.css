@@ -1235,7 +1235,10 @@ html.preview-fullscreen-open body {
   flex: 0 0 auto;
 }
 
+/* The window buttons are centered against the title block, so they sit as
+   far from the divider as from the panel's top. */
 .preview-panel.is-fullscreen .preview-header {
+  align-items: center;
   padding-left: max(1.25rem, env(safe-area-inset-left));
   padding-right: max(1.25rem, env(safe-area-inset-right));
   padding-top: max(1.25rem, env(safe-area-inset-top));
@@ -1246,15 +1249,12 @@ html.preview-fullscreen-open body {
   overflow: visible;
 }
 
-.preview-panel.is-fullscreen .html-preview {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-}
-
+/* The panel scrolls as a whole, and rendered HTML scrolls inside its frame.
+   The frame is as tall as the panel's visible area, less the body's
+   padding, so scrolling the panel to the end shows the frame whole. Without
+   a height of its own an iframe falls back to 150 pixels. */
 .preview-panel.is-fullscreen .html-source-frame {
-  flex: 1 1 auto;
-  height: auto;
+  height: max(18rem, calc(100dvh - 6.5rem));
 }
 
 .preview-panel.is-fullscreen .source-code,
@@ -1949,13 +1949,180 @@ html.preview-fullscreen-open body {
   margin-top: 0.75rem;
 }
 
+.pdf-pages {
+  position: relative;
+}
+
+/* The current page, at the bottom right of the expanded preview while it
+   scrolls, then fading. Positioned against the viewport from the panel's
+   measured box, clear of the scrollbar. */
+.pdf-scroll-page {
+  background: var(--ink);
+  border-radius: 0.4rem;
+  color: var(--surface);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 28px;
+  opacity: 0;
+  padding: 0 0.6rem;
+  pointer-events: none;
+  position: fixed;
+  transition: opacity 200ms ease-out;
+  white-space: nowrap;
+  z-index: 1001;
+}
+
+.pdf-scroll-page.is-visible {
+  opacity: 0.7;
+  transition-duration: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pdf-scroll-page {
+    transition: none;
+  }
+}
+
+.pdf-page-list {
+  display: grid;
+  gap: 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pdf-page-number {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  margin: 0.35rem 0 0;
+  text-align: center;
+}
+
+/* Under the side panel's first page, a quiet full-width button that opens
+   the expanded preview with every page. */
+.pdf-see-more {
+  align-items: center;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  color: var(--accent);
+  display: flex;
+  font-size: 0.85rem;
+  font-weight: 600;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-top: 0.75rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.85rem;
+  width: 100%;
+}
+
+.pdf-see-more:hover {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-subtle));
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+
+.pdf-see-more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* A PDF page is paper in either theme: white, with a hairline edge so it
-   stays distinct from the panel. Its width follows the panel, as images do. */
-.pdf-first-page canvas {
+   stays distinct from the panel. Its box keeps the page's proportions
+   whether or not its canvas currently holds pixels, so scrolling never
+   jumps; its width follows the panel, as images do. */
+.pdf-page {
   background: #fff;
   border: 1px solid var(--line);
-  margin: 0 auto;
-  max-width: 100%;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+/* pdf.js's text layer: transparent text runs laid exactly over the canvas,
+   so the text can be selected and copied. Adapted from the rules pdf.js
+   ships in pdf_viewer.css; it sizes runs from --total-scale-factor, which
+   the page sets to its CSS pixels per PDF point. */
+.pdf-page .textLayer {
+  --min-font-size: 1;
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  color-scheme: only light;
+  forced-color-adjust: none;
+  inset: 0;
+  letter-spacing: normal;
+  line-height: 1;
+  overflow: clip;
+  position: absolute;
+  text-align: initial;
+  text-size-adjust: none;
+  transform-origin: 0 0;
+  word-spacing: normal;
+  z-index: 0;
+}
+
+.pdf-page .textLayer :is(span, br) {
+  color: transparent;
+  cursor: text;
+  position: absolute;
+  transform-origin: 0% 0%;
+  user-select: text;
+  white-space: pre;
+}
+
+.pdf-page .textLayer > :not(.markedContent),
+.pdf-page .textLayer .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  --rotate: 0deg;
+  --scale-x: 1;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x))
+    scale(var(--min-font-size-inv));
+  z-index: 1;
+}
+
+.pdf-page .textLayer .markedContent {
+  display: contents;
+}
+
+.pdf-page .textLayer ::selection {
+  background: color-mix(in srgb, AccentColor, transparent 50%);
+  color: transparent;
+}
+
+.pdf-page .textLayer br::selection {
+  background: transparent;
+}
+
+.pdf-page canvas {
+  display: block;
+  height: 100%;
+  visibility: hidden;
+  width: 100%;
+}
+
+.pdf-page.is-drawn canvas {
+  visibility: visible;
+}
+
+.pdf-page-error {
+  color: #555;
+  margin: 1rem;
+}
+
+/* The side panel's notice that it shows only the first pages. */
+.pdf-pages-more {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 1rem 0 0;
+  padding: 0.6rem 0.8rem;
 }
 
 .breadcrumbs {
@@ -3280,7 +3447,7 @@ html.preview-fullscreen-open body {
   }
 
   .preview-panel.is-fullscreen .preview-header {
-    align-items: flex-start;
+    align-items: center;
     flex-direction: row;
   }
 
