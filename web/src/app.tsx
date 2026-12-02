@@ -86,7 +86,7 @@ import {
 } from "./folder-sizes";
 import { HighlightedCode } from "./highlighted-code";
 import { LoadingSpinner } from "./loading-spinner";
-import { PdfFirstPage } from "./pdf-preview";
+import { PdfPages } from "./pdf-preview";
 import { CopyPathButton } from "./copy-path-button";
 import { MermaidDiagram } from "./mermaid-diagram";
 import {
@@ -3065,6 +3065,8 @@ function PreviewPanel({
               inlineUrl={`${openUrl(shareId, path)}&v=${assetRevision}`}
               downloadUrl={downloadUrl(shareId, path)}
               filename={filename}
+              expanded={fullScreen}
+              onExpand={onToggleFullScreen}
             />
           )}
         </div>
@@ -3084,6 +3086,8 @@ function PreviewContent({
   inlineUrl,
   downloadUrl,
   filename,
+  expanded,
+  onExpand,
 }: {
   document: PreviewDocument;
   htmlSourceUrl: string;
@@ -3094,11 +3098,15 @@ function PreviewContent({
   svgUrl: string;
   /** The 1600-pixel server thumbnail, for images and RAW files. */
   thumbnailUrl: string;
-  /** The inline route, for media elements and the PDF first-page preview. */
+  /** The inline route, for media elements and the PDF preview. */
   inlineUrl: string;
   /** The attachment download, offered where the browser cannot show a file. */
   downloadUrl: string;
   filename: string;
+  /** The preview fills the window. */
+  expanded: boolean;
+  /** Expands the preview, from inside the side panel. */
+  onExpand: () => void;
 }) {
   // Only the head of a large HTML file arrived, so the panel shows it as
   // source alone. Within the server's render limit, the full-window viewer
@@ -3138,7 +3146,14 @@ function PreviewContent({
   }
 
   if (document.kind === "pdf") {
-    return <PdfFirstPage url={inlineUrl} filename={filename} />;
+    return (
+      <PdfPages
+        url={inlineUrl}
+        filename={filename}
+        expanded={expanded}
+        onExpand={onExpand}
+      />
+    );
   }
 
   if (document.kind === "audio" || document.kind === "video") {

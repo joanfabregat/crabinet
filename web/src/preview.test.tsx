@@ -20,8 +20,21 @@ import type { BrowserNavigation, BrowserRoute } from "./navigation";
 // pdf.js does not run in jsdom; the panel's contract is which component it
 // mounts and with what URL. pdf-preview.test.tsx covers the renderer itself.
 vi.mock("./pdf-preview", () => ({
-  PdfFirstPage: ({ url, filename }: { url: string; filename: string }) => (
-    <div data-testid="pdf-first-page" data-url={url} data-filename={filename} />
+  PdfPages: ({
+    url,
+    filename,
+    expanded,
+  }: {
+    url: string;
+    filename: string;
+    expanded: boolean;
+  }) => (
+    <div
+      data-testid="pdf-pages"
+      data-url={url}
+      data-filename={filename}
+      data-expanded={String(expanded)}
+    />
   ),
 }));
 
@@ -927,14 +940,14 @@ describe("secure file previews", () => {
     const panel = await screen.findByRole("complementary", {
       name: "report.pdf",
     });
-    const firstPage = await within(panel).findByTestId("pdf-first-page");
+    const pages = await within(panel).findByTestId("pdf-pages");
     // The same inline route as the toolbar link, with the revision parameter
     // that re-renders the page after the file changes.
-    expect(firstPage).toHaveAttribute(
+    expect(pages).toHaveAttribute(
       "data-url",
       "/api/v1/shares/docs/open?path=report.pdf&v=0-0",
     );
-    expect(firstPage).toHaveAttribute("data-filename", "report.pdf");
+    expect(pages).toHaveAttribute("data-filename", "report.pdf");
     expect(
       within(panel).getByRole("link", { name: "Download report.pdf" }),
     ).toHaveAttribute("href", "/api/v1/shares/docs/download?path=report.pdf");
@@ -949,6 +962,14 @@ describe("secure file previews", () => {
     ).toHaveAttribute("href", "/api/v1/shares/docs/open?path=report.pdf");
     expect(within(panel).getByLabelText("File details")).toHaveTextContent(
       "PDF",
+    );
+
+    // The side panel shows the first page; the expanded preview, every page.
+    expect(pages).toHaveAttribute("data-expanded", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Expand preview" }));
+    expect(await screen.findByTestId("pdf-pages")).toHaveAttribute(
+      "data-expanded",
+      "true",
     );
   });
 

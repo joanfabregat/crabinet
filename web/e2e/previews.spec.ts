@@ -418,3 +418,41 @@ test("a video whose codecs the browser rules out offers its download", async ({
     panel.getByLabel("Video preview of test-pattern.webm"),
   ).toHaveCount(0);
 });
+
+test("the expanded preview centers its window buttons and gives rendered HTML the visible height", async ({
+  page,
+}) => {
+  await openSignedIn(page, "/read-only");
+  await page.getByRole("link", { name: "hostile.html", exact: true }).click();
+  await page.getByRole("button", { name: "Expand preview" }).click();
+  const panel = page.locator(".preview-panel.is-fullscreen");
+  const header = panel.locator(".preview-header");
+  const restore = page.getByRole("button", { name: "Restore side preview" });
+  const frame = page.getByTitle("Sandboxed HTML preview for hostile.html");
+
+  // The window buttons sit as far from the divider as from the panel's top.
+  const [headerBox, restoreBox] = await Promise.all([
+    header.boundingBox(),
+    restore.boundingBox(),
+  ]);
+  const above = restoreBox!.y - headerBox!.y;
+  const below =
+    headerBox!.y + headerBox!.height - (restoreBox!.y + restoreBox!.height);
+  expect(Math.abs(above - below)).toBeLessThanOrEqual(2);
+
+  // The frame is as tall as the panel's visible area, not an iframe's
+  // default 150 pixels, and scrolling the panel to the end shows it whole.
+  await panel.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  const [panelBox, frameBox] = await Promise.all([
+    panel.boundingBox(),
+    frame.boundingBox(),
+  ]);
+  expect(frameBox!.height).toBeGreaterThanOrEqual(18 * 16 - 1);
+  expect(frameBox!.height).toBeGreaterThan(panelBox!.height - 3 * 16);
+  expect(frameBox!.y).toBeGreaterThanOrEqual(panelBox!.y);
+  expect(frameBox!.y + frameBox!.height).toBeLessThanOrEqual(
+    panelBox!.y + panelBox!.height,
+  );
+});
