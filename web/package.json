@@ -1,6 +1,6 @@
 {
   "name": "@joanfabregat/crabinet-web",
-  "version": "0.18.2",
+  "version": "0.18.3",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -43,7 +43,7 @@
     "jsdom": "30.1.0",
     "prettier": "3.9.7",
     "typescript": "5.9.3",
-    "vite": "7.3.7",
+    "vite": "7.3.8",
     "vitest": "4.1.12"
   },
   "allowScripts": {
